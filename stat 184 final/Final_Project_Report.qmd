@@ -1,0 +1,234 @@
+---
+title: "Physical Inactivity and Diabetes Prevalence in the United States"
+author: "Janna Ali"
+format:
+  typst:
+    fontsize: 11pt
+    margin:
+      x: 0.85in
+      y: 0.85in
+editor: source
+execute:
+  echo: false
+  warning: false
+  message: false
+knitr:
+  opts_chunk:
+    dev: pdf
+---
+
+## Introduction
+
+Physical activity plays a vital role in maintaining overall health, well-being, and reducing the risk of chronic diseases. Diabetes is a major public health concern in the United States, and physical inactivity is one of many factors associated with its development.
+
+This project examines the relationship between physical inactivity and diagnosed diabetes prevalence across all 50 U.S. states using data from 2022. Both of the data sets were gathered from the Centers for Disease Control and Prevention (CDC). Data from the same year were selected for a more consistent comparison across states.
+
+The purpose of this analysis and project is to determine whether or not states with higher percentages of physically inactive adults also tend to have higher diabetes prevalence
+
+### Research Question
+
+Is there a relationship between physical inactivity and diagnosed diabetes prevalence across all 50 U.S. states in 2022?
+
+### Hypothesis
+
+I believe that states with higher physical inactivity percentages will have higher diabetes prevalence.
+
+## Data Description
+
+Two publicly available data sets from the CDC were used for this project. The first set was obtained from the U.S. Chronic Disease Indicators database and measures the percentage of adults who reported no leisure-time physical activity. The second data set was obtained from the U.S Diabetes Surveillance System and measured the percentage of adults with diagnosed diabetes.
+
+Both variables are age-adjusted percentages for 2022. Using the age-adjusted percentages lets us have a more consistent comparison between states with different age distributions
+
+The final combined data set has 50 observations with three different variables:
+
+- State: Name of each U.S. state (categorical data)
+
+- Physical_Inactivity: Percentage of physically inactive adults (quantitative data)
+
+- Diabetes: Percentage of adults with diagnosed diabetes (quantitative)
+
+## Methodology
+
+The data were imported and cleaned using RStudio and the tidyverse package. Both sets were filtered to include only data from 2022 and the 50 U.S. states. Unnecessary columns, U.S. territories and national summaries were unused and excluded.
+
+The data sets were joined using state names as the common variable. The combined data set was checked for missing values and duplicate states, and none were found
+
+Descriptive statistics, histograms, and a scatter plot were used to explore the data. Pearson's correlation coefficient and simple linear regression were used to examine the relationship between physical inactivity and diabetes prevalence. Regression diagnostic plots were also created to evaluate the model assumptions
+
+## Exploratory Data Analysis
+
+Descriptive statistics were calculated to summarize the distribution of physical inactivity and diabetes prevalence across all 50 states.
+
+```{r}
+library(tidyverse)
+
+inactivity <- read_csv("data/physical_inactivity_2022.csv") %>%
+  filter(YearStart == 2022, LocationDesc %in% state.name) %>%
+  select(State = LocationDesc,
+         Physical_Inactivity = DataValue)
+
+diabetes <- read_csv("data/diabetes_2022.csv", skip = 2) %>%
+  filter(Year == 2022, State %in% state.name) %>%
+  select(State, Diabetes = Percentage) %>%
+  mutate(Diabetes = as.numeric(Diabetes))
+
+combined_data <- inner_join(inactivity, diabetes, by = "State")
+```
+
+### Descriptive Statistics
+
+```{r}
+library(tidyverse)
+pdf(NULL)
+invisible(capture.output(source("Final_Project_Code.R")))
+invisible(dev.off())
+graphics.off()
+summary_table <- data.frame(
+  Statistic = c("Mean", "Median", "Standard Deviation",
+                "Minimum", "Maximum"),
+  Physical_Inactivity = c(
+    mean(combined_data$Physical_Inactivity),
+    median(combined_data$Physical_Inactivity),
+    sd(combined_data$Physical_Inactivity),
+    min(combined_data$Physical_Inactivity),
+    max(combined_data$Physical_Inactivity)),
+  Diabetes = c(
+    mean(combined_data$Diabetes),
+    median(combined_data$Diabetes),
+    sd(combined_data$Diabetes),
+    min(combined_data$Diabetes),
+    max(combined_data$Diabetes))
+)
+
+knitr::kable(summary_table, digits = 2,
+             caption = "Descriptive Statistics (%)")
+```
+
+### Distribution of Physical Inactivity
+
+```{r}
+#| fig-width: 6
+#| fig-height: 3
+
+ggplot(combined_data, aes(x = Physical_Inactivity)) +
+  geom_histogram(bins = 10, fill = "steelblue",
+                 color = "white") +
+  labs(x = "Physical Inactivity (%)",
+       y = "Number of States") +
+  theme_minimal()
+```
+
+### Distribution of Diabetes Prevalence
+
+```{r}
+#| fig-width: 6
+#| fig-height: 3
+
+ggplot(combined_data, aes(x = Diabetes)) +
+  geom_histogram(bins = 10, fill = "steelblue",
+                 color = "white") +
+  labs(x = "Diagnosed Diabetes (%)",
+       y = "Number of States") +
+  theme_minimal()
+```
+
+## Statistical Analysis and Results
+
+### Relationship Between Physical Inactivity and Diabetes
+
+```{r}
+#| fig-width: 6
+#| fig-height: 3.5
+
+ggplot(combined_data,
+       aes(x = Physical_Inactivity, y = Diabetes)) +
+  geom_point(color = "steelblue", size = 2.5) +
+  geom_smooth(method = "lm", color = "red", se = TRUE) +
+  labs(x = "Physical Inactivity (%)",
+       y = "Diagnosed Diabetes (%)") +
+  theme_minimal()
+```
+
+The scatter plot shows a very strong positive linear relationship between physical inactivity and diabetes prevalence. States with a higher percentage of physically inactive adults generally have higher percentages of adults with diagnosed diabetes.
+
+### Correlation Analysis
+
+```{r}
+correlation <- cor(combined_data$Physical_Inactivity,
+                   combined_data$Diabetes)
+
+round(correlation, 3)
+```
+
+The correlation coefficient was 0.789, meaning a strong positive linear relationship between the two variables.
+
+### Linear Regression
+
+```{r}
+model <- lm(Diabetes ~ Physical_Inactivity,
+            data = combined_data)
+
+reg_table <- as.data.frame(coef(summary(model)))
+
+reg_table[, 4] <- format.pval(reg_table[, 4],
+                              digits = 4, eps = 0.001)
+
+knitr::kable(reg_table, digits = 4)
+```
+
+The estimated linear regression equation is:
+
+$$
+\widehat{Diabetes} = 0.170 + 0.441(Physical\ Inactivity)
+$$
+
+For every one percentage-point increase in physical inactivity the diabetes prevalence (predicted) increases by approximately 0.441 points.
+
+The R-squared value was 0.622, meaning that approximately 62.2% of the variation in diabetes prevalence across states is explained by the fitted linear regression model.
+
+The p-value was less than 0.001, meaning a statistically significant positive linear association under the model assumptions.
+
+The 95% confidence interval for the slope was (0.341, 0.541). Since this interval does not contain zero, it provides further evidence of a positive linear relationship.
+
+### Regression Diagnostics
+
+```{r}
+#| fig-width: 6
+#| fig-height: 4
+
+par(mfrow = c(2, 2))
+plot(model)
+par(mfrow = c(1, 1))
+```
+
+The regression diagnostic plots were used to evaluate the assumptions of the linear regression model. The residuals show some curvature but no prevalent major pattern. The Q-Q plot shows the residuals are approximately normally distributed. Overall, the regression model is reasonable, though slight deviations are shown.
+
+## Discussion
+
+The results support the original hypothesis stating that higher physical inactivity percentages tend to have higher diabetes prevalence. The strong positive correlation of 0.789 shows a clear association.
+
+For example, Colorado had a physical inactivity rate of 16.7% and a diabetes prevalence of 7.6%, while Arkansas had a physical inactivity rate of 30.2% and a diabetes prevalence of 13.9%!
+
+These findings show the importance of physical activity in public health and chronic disease prevention.
+
+### Limitations
+
+This study had several limitations. First, the data are observational, so a casual relationship can't be made. Other factors like income, diet, genetics and access to healthcare could influence diabetes prevalence. Additionally, the dataset does not distinguish between type 1 and type 2 diabetes.
+
+Second, the analysis uses state-level data rather than individual-level data. The results cannot be directly applied to the individuals.
+
+Third, only data from 2022 was examined, so the analysis doesn't account for changes over time.
+
+## Conclusion
+
+This study examined the relationship between physical inactivity and diagnosed diabetes prevalence across the 50 U.S. states in 2022. The results showed a strong positive correlation of 0.789. This supports the original hypothesis.
+
+The linear regression model explained approximately 62.2% of the variation in diabetes prevalence across states. These findings support that physical inactivity is an important variable associated with differences in diabetes prevalence.
+
+Although causation can't be established, the analysis gives insight into the relationship between physical activity and public health!
+
+## References
+
+1.  Centers for Disease Control and Prevention (CDC). U.S. Chronic Disease Indicators. Physical inactivity data, 2022. <https://data.cdc.gov/browse?category=Chronic+Disease+Indicators> Accessed December 18, 2026.
+
+2.  Centers for Disease Control and Prevention (CDC). U.S. Diabetes Surveillance System. Diagnosed diabetes prevalence, 2022. <https://usdss.cdc.gov/diabetes/surveillance.html> Accessed December 18, 2026.
